@@ -11,6 +11,21 @@
 - 多模型切换（yolov8n/s/m/l/x）
 - 一键启动（Windows / macOS / Linux）
 
+## 效果预览图 / GIF
+
+### 图像检测效果（示例）
+
+![图像检测效果1](pictures_package/image_detection_results/result_3c0c1882e1381c1677298a507489e9f8_annotated.jpg)
+
+![图像检测效果2](pictures_package/image_detection_results/result_group_1768755454441_1BC4LWiXMTyIF99g_annotated.jpg)
+
+### 视频检测效果（示例）
+
+- 结果视频（MP4，可直接点击查看下载）：
+	[532287da0f6594323dadc03268b3c702_detection_result.mp4](pictures_package/image_detection_results/532287da0f6594323dadc03268b3c702_detection_result.mp4)
+
+> 提示：如需首页自动播放效果，后续可将该 MP4 转为 GIF 并替换到本小节。
+
 ## 快速开始
 
 ### 方式一：一键启动（推荐）
