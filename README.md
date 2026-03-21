@@ -21,10 +21,10 @@
 
 ### 视频检测效果（示例）
 
-- 结果视频（MP4，可直接点击查看下载）：
-	[532287da0f6594323dadc03268b3c702_detection_result.mp4](pictures_package/image_detection_results/532287da0f6594323dadc03268b3c702_detection_result.mp4)
+![视频检测预览](pictures_package/image_detection_results/532287da0f6594323dadc03268b3c702_detection_preview.gif)
 
-> 提示：如需首页自动播放效果，后续可将该 MP4 转为 GIF 并替换到本小节。
+- 检测结果视频（MP4，下载）：
+	[532287da0f6594323dadc03268b3c702_detection_result.mp4](pictures_package/image_detection_results/532287da0f6594323dadc03268b3c702_detection_result.mp4)
 
 ## 快速开始
 
