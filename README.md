@@ -1,112 +1,103 @@
-# YOLOv8 物体检测示例项目
+# YOLOv8 交互式目标检测项目
 
-这是一个使用 YOLOv8 进行物体检测的完整示例项目。YOLOv8 是一个实时物体检测框架，具有出色的速度和精度。
+一个面向入门与演示的 YOLOv8 项目，支持图像检测、视频检测、摄像头实时检测，并提供一键启动脚本与交互式菜单。
 
 ## 功能特性
 
-- ✅ 图像物体检测
-- ✅ 视频物体检测
-- ✅ 实时网络摄像头检测
-- ✅ 支持多种模型尺寸 (nano, small, medium, large, xlarge)
-- ✅ 高精度和高速度
-
-## 项目结构
-
-```
-yolo-v8-demo/
-├── detect.py           # 主要检测脚本
-├── requirements.txt    # 项目依赖
-├── README.md          # 项目文档
-└── results/           # 检测结果输出目录
-```
+- 图像检测（彩色边框 + 类别 + 置信度）
+- 视频检测（本地视频文件）
+- 摄像头实时检测
+- 置信度对比（0.3 / 0.5 / 0.7 / 0.9）
+- 多模型切换（yolov8n/s/m/l/x）
+- 一键启动（Windows / macOS / Linux）
 
 ## 快速开始
 
-### 1. 安装依赖
+### 方式一：一键启动（推荐）
+
+Windows:
+
+```bat
+launch.bat
+```
+
+macOS / Linux:
+
+```bash
+./launch.sh
+```
+
+### 方式二：Python 直接启动
 
 ```bash
 pip install -r requirements.txt
+python launch.py
 ```
 
-**注意**：首次安装可能需要几分钟，torch 库较大。
+## 交互菜单功能
 
-### 2. 运行物体检测
+启动后可在菜单中选择：
+
+1. 图像检测
+2. 摄像头检测
+3. 视频检测
+4. 置信度对比
+5. 模型选择
+6. 项目信息
+
+## 输出目录说明
+
+- 图像检测结果：`pictures_package/image_detection_results/`
+- 视频检测原始输出（Ultralytics）：`runs/detect/...`
+- 项目示例视频（已整理）：`pictures_package/image_detection_results/`
+
+## 示例视频
+
+- 原始视频：`pictures_package/532287da0f6594323dadc03268b3c702_raw.mp4`
+- 检测结果视频：`pictures_package/image_detection_results/532287da0f6594323dadc03268b3c702_detection_result.mp4`
+
+## Git LFS 说明
+
+本项目已启用 Git LFS 管理视频文件（`.mp4` / `.avi`）。
+
+首次克隆建议执行：
 
 ```bash
-python detect.py
+git lfs install
+git lfs pull
 ```
 
-这会自动：
-- 加载 YOLOv8 nano 模型（最轻量，~3MB）
-- 下载示例图像
-- 进行物体检测
-- 保存带标注的结果图像
+## 主要文件
 
-### 3. 使用自己的图像/视频
-
-编辑 `detect.py`，取消注释相应的函数调用：
-
-```python
-# 检测你的图像
-detect_image("your_image.jpg", model, conf=0.5)
-
-# 检测视频
-detect_video("your_video.mp4", model)
-
-# 实时摄像头检测
-detect_webcam(model)
+```text
+yolo-v8-demo/
+├── interactive_detect.py        # 核心检测逻辑（图像/视频/摄像头）
+├── launch.py                    # 交互式启动菜单
+├── launch.bat                   # Windows 一键启动
+├── launch.sh                    # macOS/Linux 一键启动
+├── config.py                    # 配置项
+├── logger.py                    # 日志
+├── errors.py                    # 自定义异常
+├── requirements.txt             # 依赖
+├── tests/                       # 测试
+└── pictures_package/            # 输入与结果资源
 ```
 
-## YOLOv8 模型选择
+## 常用开发命令
 
-| 模型 | 大小 | mAP50 | 速度 |
-|------|------|-------|------|
-| Nano | 3.2M | 50.4 | 最快 ⚡ |
-| Small | 27.0M | 57.2 | 快 |
-| Medium | 91.4M | 61.0 | 中等 |
-| Large | 258.1M | 63.9 | 慢 |
-| XLarge | 668.1M | 65.0 | 最慢 |
+```bash
+# 运行测试
+pytest -q
 
-更改模型只需修改：
-
-```python
-model = YOLO('yolov8m.pt')  # 使用 medium 模型
+# 运行交互菜单
+python launch.py
 ```
 
-## 常用参数
+## 参考链接
 
-```python
-# conf: 置信度阈值 (0-1)，数值越高，检测越严格
-# iou: IOU 阈值，用于非最大值抑制
-# verbose: 是否打印详细信息
-
-results = model(image, conf=0.5, iou=0.4, verbose=True)
-```
-
-## 输出结果
-
-- 检测结果图像保存在当前目录，命名为 `result_*.jpg`
-- 包含边界框、类别名称和置信度
-- 可直接打开查看
-
-## 常见应用
-
-1. **安防监控**：实时人员检测和跟踪
-2. **工业检测**：产品缺陷检测
-3. **自动驾驶**：路上物体检测
-4. **医学影像**：病灶检测
-5. **农业**：作物病害识别
-
-## 官方资源
-
-- GitHub: https://github.com/ultralytics/ultralytics
-- 文档: https://docs.ultralytics.com
-- 模型: https://github.com/ultralytics/assets/releases
+- Ultralytics GitHub: https://github.com/ultralytics/ultralytics
+- Ultralytics 文档: https://docs.ultralytics.com
 
 ## 许可证
 
-YOLOv8 采用 AGPL-3.0 许可证。
-
----
-
-**开始探索 YOLOv8 的强大功能吧！** 🚀
+YOLOv8 采用 AGPL-3.0 许可证，请在商用前确认合规要求。
