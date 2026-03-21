@@ -5,6 +5,9 @@ REM ============================================
 
 setlocal enabledelayedexpansion
 
+REM 改变到脚本所在目录
+cd /d "%~dp0"
+
 echo.
 echo ====================================
 echo 🚀 YOLOv8 对象检测系统启动中...
