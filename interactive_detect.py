@@ -19,6 +19,16 @@ except ImportError:
 import cv2
 import numpy as np
 
+# 导入本地质量优化模块
+try:
+    from config import Config, ModelSize
+    from logger import get_logger
+    from errors import ModelLoadError, WebcamError, InvalidConfidenceError, FileIOError
+    logger = get_logger(__name__)
+except ImportError:
+    logger = None
+
+
 
 class YOLODetector:
     """YOLOv8 检测器类"""
@@ -28,12 +38,116 @@ class YOLODetector:
         print(f"[\u6b63\u5728\u52a0\u8f7d\u6a21\u578b: {model_name}...]")
         self.model = YOLO(model_name)
         print("[\u6a21\u578b\u52a0\u8f7d\u6b22\u8fce!]\n")
+        # 颜色缓存：为每个类别分配唯一颜色
+        self.color_map = {}
     
-    def detect_image(self, image_path, conf=0.5):
-        """检测图像"""
+    def _get_class_color(self, class_name: str) -> tuple:
+        """为每个类别生成唯一的颜色 (BGR格式)
+        
+        Args:
+            class_name: 类别名称
+            
+        Returns:
+            BGR颜色元组 (B, G, R)
+        """
+        if class_name not in self.color_map:
+            # 使用类名哈希值生成颜色
+            hash_val = hash(class_name) & 0xFFFFFF
+            b = (hash_val & 0xFF)
+            g = ((hash_val >> 8) & 0xFF)
+            r = ((hash_val >> 16) & 0xFF)
+            # 确保颜色不太深
+            self.color_map[class_name] = (max(b, 100), max(g, 100), max(r, 100))
+        return self.color_map[class_name]
+    
+    def _visualize_detections(self, image: np.ndarray, result) -> np.ndarray:
+        """自定义绘制检测结果
+        
+        Args:
+            image: 输入图像 (BGR格式)
+            result: YOLO检测结果
+            
+        Returns:
+            绘制了检测框的图像
+        """
+        frame = image.copy()
+        
+        # 框的参数
+        box_thickness = 2
+        font = cv2.FONT_HERSHEY_SIMPLEX
+        font_scale = 0.6
+        font_thickness = 2
+        
+        # 遍历所有检测框
+        for box in result.boxes:
+            class_id = int(box.cls[0])
+            confidence = float(box.conf[0])
+            class_name = result.names[class_id]
+            
+            # 获取边界框坐标
+            coords = box.xyxy[0].cpu().numpy().astype(int)
+            x1, y1, x2, y2 = coords[0], coords[1], coords[2], coords[3]
+            
+            # 获取该类别的颜色
+            color = self._get_class_color(class_name)
+            
+            # 绘制边界框
+            cv2.rectangle(frame, (x1, y1), (x2, y2), color, box_thickness)
+            
+            # 准备标签文本（类名 + 置信度）
+            label = f"{class_name} {confidence:.2%}"
+            
+            # 获取文本大小，用于绘制背景
+            text_size = cv2.getTextSize(label, font, font_scale, font_thickness)[0]
+            text_width, text_height = text_size[0], text_size[1]
+            
+            # 计算标签位置（在框的上方）
+            label_y = max(y1 - 8, text_height + 4)
+            label_x = x1
+            
+            # 绘制标签背景（半透明矩形）
+            overlay = frame.copy()
+            cv2.rectangle(
+                overlay, 
+                (label_x, label_y - text_height - 4),
+                (label_x + text_width + 4, label_y + 4),
+                color,
+                -1
+            )
+            # 混合透明度
+            cv2.addWeighted(overlay, 0.7, frame, 0.3, 0, frame)
+            
+            # 绘制标签文字（白色，便于阅读）
+            cv2.putText(
+                frame,
+                label,
+                (label_x + 2, label_y - 4),
+                font,
+                font_scale,
+                (255, 255, 255),  # 白色
+                font_thickness
+            )
+        
+        return frame
+
+    def detect_image(self, image_path, conf=0.5, output_dir=None):
+        """检测图像
+        
+        Args:
+            image_path: 输入图像路径
+            conf: 置信度阈值 (0.0-1.0)
+            output_dir: 输出文件夹路径，默认为 pictures_package/image_detection_results
+        """
         if not Path(image_path).exists():
             print(f"❌ 错误: 找不到图像文件: {image_path}")
             return
+        
+        # 设置输出目录
+        if output_dir is None:
+            output_dir = "pictures_package/image_detection_results"
+        
+        output_path_obj = Path(output_dir)
+        output_path_obj.mkdir(parents=True, exist_ok=True)
         
         print(f"\n📸 正在检测图像: {image_path}")
         print(f"   置信度: {conf}")
@@ -60,10 +174,20 @@ class YOLODetector:
                     print(f"     位置: ({int(coords[0])}, {int(coords[1])}) - ({int(coords[2])}, {int(coords[3])})")
                     print()
             
-            # 保存结果
-            output_path = f"result_{Path(image_path).stem}.jpg"
-            result.save(filename=output_path)
-            print(f"✓ 结果已保存到: {output_path}\n")
+            # 读取原始图像，用自定义方法绘制检测结果
+            image = cv2.imread(image_path)
+            if image is not None:
+                annotated_image = self._visualize_detections(image, result)
+                
+                # 保存自定义注释结果
+                output_file = output_path_obj / f"result_{Path(image_path).stem}_annotated.jpg"
+                cv2.imwrite(str(output_file), annotated_image)
+                print(f"✓ 自定义注释结果已保存到: {output_file}")
+            
+            # 同时保存YOLO的默认结果
+            output_file_default = output_path_obj / f"result_{Path(image_path).stem}.jpg"
+            result.save(filename=str(output_file_default))
+            print(f"✓ YOLO默认结果已保存到: {output_file_default}\n")
     
     def detect_video(self, video_path, conf=0.5):
         """检测视频"""
@@ -146,32 +270,54 @@ class YOLODetector:
         print("   🎉 检测到杯子时会发射炮弹!")
         print()
         
-        # 尝试打开摄像头，支持重试
+        # 尝试打开摄像头并验证可读帧（Windows 下 MSMF 可能出现 opened 但无法读帧）
         cap = None
-        for attempt in range(3):
-            cap = cv2.VideoCapture(0)
-            if cap.isOpened():
-                print(f"✓ 摄像头已启动 (尝试 {attempt + 1})")
+        selected_backend = "UNKNOWN"
+        backend_candidates = [
+            ("CAP_DSHOW", cv2.CAP_DSHOW),
+            ("CAP_MSMF", cv2.CAP_MSMF),
+            ("CAP_ANY", cv2.CAP_ANY),
+        ]
+
+        for backend_name, backend_flag in backend_candidates:
+            for attempt in range(2):
+                test_cap = cv2.VideoCapture(0, backend_flag)
+                if not test_cap.isOpened():
+                    print(f"⚠️  摄像头初始化失败: {backend_name} (尝试 {attempt + 1}/2)")
+                    test_cap.release()
+                    continue
+
+                # 优化摄像头参数
+                test_cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)  # 最小缓冲
+                test_cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)  # 降低分辨率
+                test_cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+                test_cap.set(cv2.CAP_PROP_FPS, 30)
+                test_cap.set(cv2.CAP_PROP_AUTOFOCUS, 0)  # 禁用自动对焦（避免延迟）
+
+                # 初始化时就验证一次读取，避免后续循环持续报错
+                ret, frame = test_cap.read()
+                if ret and frame is not None:
+                    cap = test_cap
+                    selected_backend = backend_name
+                    print(f"✓ 摄像头已启动: {backend_name} (尝试 {attempt + 1})")
+                    break
+
+                print(f"⚠️  摄像头读帧失败: {backend_name} (尝试 {attempt + 1}/2)")
+                test_cap.release()
+
+            if cap is not None:
                 break
-            else:
-                print(f"⚠️  摄像头初始化失败，尝试 {attempt + 1}/3...")
-                cap.release()
-                cap = None
-        
+
         if cap is None or not cap.isOpened():
             print("❌ 无法打开摄像头！")
             print("   可能原因:")
             print("   1. 摄像头未连接或被占用")
-            print("   2. 摄像头驱动不兼容")
-            print("   3. USB连接问题")
+            print("   2. 摄像头驱动不兼容 (可尝试关闭QQ/微信/浏览器后重试)")
+            print("   3. Windows 隐私权限未允许 Python 访问摄像头")
+            print("   4. USB连接问题")
             return
-        
-        # 优化摄像头参数
-        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)  # 最小缓冲
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)  # 降低分辨率
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-        cap.set(cv2.CAP_PROP_FPS, 30)
-        cap.set(cv2.CAP_PROP_AUTOFOCUS, 0)  # 禁用自动对焦（避免延迟）
+
+        print(f"✓ 使用摄像头后端: {selected_backend}")
         
         # 预热摄像头（丢弃前几帧）
         print("⏳ 正在预热摄像头...")
